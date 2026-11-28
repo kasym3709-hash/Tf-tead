@@ -1,0 +1,45 @@
+name: bptf-bot
+
+on:
+  workflow_dispatch:        # кнопка ручного запуска для теста
+  schedule:
+    # Время в UTC. UTC+5 минус 5 часов: 08:15-14:15 по местному = 03:15-09:15 UTC.
+    # Запуск каждые 15 минут по будням (10 мин работы, потом перерыв).
+    - cron: "15,30,45 3 * * 1-5"
+    - cron: "*/15 4-8 * * 1-5"
+    - cron: "0 9 * * 1-5"
+
+concurrency:
+  group: bptf-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      # запоминаем, о каких листингах уже сообщали, между запусками
+      - uses: actions/cache@v4
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+
+      - run: python bot.py
+        env:
+          BPTF_TOKEN: ${{ secrets.BPTF_TOKEN }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ITEMS: ${{ vars.ITEMS }}
+          KEY_PRICE_REF: ${{ vars.KEY_PRICE_REF }}
+          DISCOUNT_PERCENT: ${{ vars.DISCOUNT_PERCENT }}
+          MIN_PROFIT_REF: ${{ vars.MIN_PROFIT_REF }}
+          RUN_MINUTES: "10"
